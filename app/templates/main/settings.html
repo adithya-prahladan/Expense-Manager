@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block page_title %}Preferences &amp; Settings{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Settings</li>{% endblock %}
+
+{% block content %}
+<div class="card p-4 mx-auto" style="max-width:600px;">
+  <h2 class="h6 fw-bold mb-3"><i class="bi bi-sliders text-primary me-2"></i>Application Preferences</h2>
+  <form method="POST" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="mb-3">
+      {{ form.theme_preference.label(class="form-label") }}
+      {{ form.theme_preference(class="form-select") }}
+      <div class="form-text">You can also switch themes anytime using the moon/sun button in the top bar.</div>
+    </div>
+    <div class="mb-3">
+      {{ form.currency_symbol.label(class="form-label") }}
+      {{ form.currency_symbol(class="form-select") }}
+    </div>
+    <div class="mb-4">
+      {{ form.reminder_days.label(class="form-label") }}
+      {{ form.reminder_days(class="form-control") }}
+      <div class="form-text">Show upcoming chitty, loan EMI, and savings deadline reminders within this many days.</div>
+    </div>
+    {{ form.submit(class="btn btn-primary") }}
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Savings Goals{% endblock %}
+{% block page_title %}Savings Management{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Savings</li>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="card stat-card"><div class="stat-label">Total Reserved Savings</div><div class="stat-value text-info">{{ total_saved|inr }}</div><div class="stat-sub">Transferred from balance (not expenses)</div></div></div>
+  <div class="col-md-4"><div class="card stat-card"><div class="stat-label">Combined Goal Target</div><div class="stat-value">{{ total_target|inr }}</div><div class="stat-sub">Across all goals</div></div></div>
+  <div class="col-md-4"><div class="card stat-card"><div class="stat-label">Goals Status</div><div class="stat-value">{{ active_count }} <span class="fs-6 text-muted fw-normal">active / {{ completed_count }} completed</span></div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-piggy-bank text-info me-2"></i>{{ 'Edit Goal' if edit_goal else 'Create Savings Goal' }}</h2>
+        {% if edit_goal %}<a href="{{ url_for('savings.index') }}" class="btn btn-sm btn-outline-secondary">Cancel</a>{% endif %}
+      </div>
+      <form method="POST" novalidate class="js-once">
+        {{ form.hidden_tag() }}
+        <div class="mb-3">
+          {{ form.name.label(class="form-label") }}
+          {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), placeholder="e.g. Laptop Purchase") }}
+          {% for err in form.name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            {{ form.target_amount.label(class="form-label") }}
+            {{ form.target_amount(class="form-control" + (" is-invalid" if form.target_amount.errors else ""), step="0.01", min="0.01") }}
+            {% for err in form.target_amount.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-6">
+            {{ form.target_date.label(class="form-label") }}
+            {{ form.target_date(class="form-control") }}
+          </div>
+        </div>
+        <div class="mb-3">
+          {{ form.status.label(class="form-label") }}
+          {{ form.status(class="form-select") }}
+        </div>
+        <div class="mb-3">
+          {{ form.description.label(class="form-label") }}
+          {{ form.description(class="form-control", rows="2", placeholder="Goal notes") }}
+        </div>
+        <button type="submit" class="btn btn-info text-white w-100 fw-semibold">
+          <i class="bi bi-check2-circle me-1"></i>{{ 'Update Goal' if edit_goal else 'Create Goal' }}
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="h6 fw-bold mb-0">Your Savings Goals</h2>
+      <div class="btn-group btn-group-sm">
+        <a href="{{ url_for('savings.index', status='all') }}" class="btn btn-{{ 'primary' if status_filter == 'all' else 'outline-primary' }}">All</a>
+        <a href="{{ url_for('savings.index', status='active') }}" class="btn btn-{{ 'primary' if status_filter == 'active' else 'outline-primary' }}">Active</a>
+        <a href="{{ url_for('savings.index', status='completed') }}" class="btn btn-{{ 'primary' if status_filter == 'completed' else 'outline-primary' }}">Completed</a>
+      </div>
+    </div>
+    <div class="row g-3">
+      {% for g in goals %}
+        <div class="col-md-6">
+          <div class="card card-hover p-3 h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <a href="{{ url_for('savings.detail', goal_id=g.id) }}" class="fw-bold text-decoration-none" style="color:inherit;">{{ g.name }}</a>
+                <div class="small text-muted">
+                  {% if g.target_date %}Target: {{ g.target_date.strftime('%d %b %Y') }}{% else %}No target date{% endif %}
+                </div>
+              </div>
+              <span class="badge bg-{{ 'success' if g.status == 'completed' else 'info' }}">{{ g.status|title }}</span>
+            </div>
+            <div class="progress my-2" style="height:9px;">
+              <div class="progress-bar bg-{{ 'success' if g.status == 'completed' else 'info' }}" style="width:{{ g.completion_percent }}%;"></div>
+            </div>
+            <div class="d-flex justify-content-between small money mb-3">
+              <span>Saved: <strong class="text-info">{{ g.saved_amount_paise|inr }}</strong></span>
+              <span>Target: <strong>{{ g.target_amount_paise|inr }}</strong></span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-auto pt-2 border-top">
+              <span class="small text-muted">Left: {{ g.remaining_amount_paise|inr }} ({{ g.completion_percent }}%)</span>
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('savings.detail', goal_id=g.id) }}" class="btn btn-sm btn-soft-primary">Manage</a>
+                <a href="{{ url_for('savings.edit', goal_id=g.id) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% else %}
+        <div class="col-12"><div class="card"><div class="empty-state"><i class="bi bi-piggy-bank"></i><p class="small mb-0">No savings goals found. Create one to start reserving funds!</p></div></div></div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

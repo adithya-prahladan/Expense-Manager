@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block page_title %}Reminders &amp; Notifications{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Notifications</li>{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="btn-group btn-group-sm">
+    <a href="{{ url_for('notifications.index', status='all') }}" class="btn btn-{{ 'primary' if filter_status == 'all' else 'outline-primary' }}">All</a>
+    <a href="{{ url_for('notifications.index', status='unread') }}" class="btn btn-{{ 'primary' if filter_status == 'unread' else 'outline-primary' }}">Unread ({{ unread_count }})</a>
+    <a href="{{ url_for('notifications.index', status='read') }}" class="btn btn-{{ 'primary' if filter_status == 'read' else 'outline-primary' }}">Read</a>
+  </div>
+  {% if unread_count > 0 %}
+    <form action="{{ url_for('notifications.mark_all_read') }}" method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-check2-all me-1"></i>Mark All Read</button>
+    </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="list-group list-group-flush">
+    {% for n in items %}
+      <div class="list-group-item d-flex flex-wrap justify-content-between align-items-start gap-3 p-3 {% if not n.is_read %}bg-primary bg-opacity-10{% endif %}" style="border-color:var(--border-color); color:var(--text-main);">
+        <div class="flex-grow-1">
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="badge bg-{{ n.severity }}">{{ n.severity|title }}</span>
+            <strong>{{ n.title }}</strong>
+            {% if not n.is_read %}<span class="badge bg-primary">New</span>{% endif %}
+          </div>
+          <p class="small text-muted mb-1">{{ n.message }}</p>
+          <div class="small text-muted">
+            <i class="bi bi-clock me-1"></i>{{ n.created_at.strftime('%d %b %Y %I:%M %p') }}
+            {% if n.link_url %}
+              &middot; <a href="{{ n.link_url }}" class="text-decoration-none">Open details</a>
+            {% endif %}
+          </div>
+        </div>
+        <div class="d-flex gap-2">
+          {% if not n.is_read %}
+            <form action="{{ url_for('notifications.mark_read', notif_id=n.id) }}" method="POST">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-outline-success" title="Mark read"><i class="bi bi-check2"></i></button>
+            </form>
+          {% endif %}
+          <form action="{{ url_for('notifications.delete', notif_id=n.id) }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+          </form>
+        </div>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <i class="bi bi-bell-slash"></i>
+        <p class="small mb-0">No notifications in this view.</p>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

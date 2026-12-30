@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+{% block title %}Reports & Analytics{% endblock %}
+{% block page_title %}Financial Reports &amp; Analytics{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Reports</li>{% endblock %}
+
+{% block content %}
+<!-- Filter & Actions Panel -->
+<div class="card p-3 mb-4 no-print">
+  <form method="GET" action="{{ url_for('reports.index') }}" class="row g-2 align-items-end">
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Report Period</label>
+      <select name="period" id="reportPeriodSelect" class="form-select form-select-sm">
+        <option value="daily" {% if period == 'daily' %}selected{% endif %}>Daily</option>
+        <option value="monthly" {% if period == 'monthly' %}selected{% endif %}>Monthly</option>
+        <option value="yearly" {% if period == 'yearly' %}selected{% endif %}>Yearly</option>
+        <option value="custom" {% if period == 'custom' %}selected{% endif %}>Custom Range</option>
+      </select>
+    </div>
+    <div class="col-md-2" data-period-group="daily">
+      <label class="form-label small mb-1">Day</label>
+      <input type="date" name="day" value="{{ day_str }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-2" data-period-group="monthly">
+      <label class="form-label small mb-1">Month</label>
+      <select name="month" class="form-select form-select-sm">
+        {% for num, label in month_choices %}
+          <option value="{{ num }}" {% if month == num %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2" data-period-group="monthly,yearly">
+      <label class="form-label small mb-1">Year</label>
+      <input type="number" name="year" value="{{ year }}" class="form-control form-control-sm" min="2000" max="2100">
+    </div>
+    <div class="col-md-2" data-period-group="custom">
+      <label class="form-label small mb-1">Start Date</label>
+      <input type="date" name="start_date" value="{{ start_date.isoformat() }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-2" data-period-group="custom">
+      <label class="form-label small mb-1">End Date</label>
+      <input type="date" name="end_date" value="{{ end_date.isoformat() }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Category (Inc/Exp)</label>
+      <select name="category_id" class="form-select form-select-sm">
+        <option value="">All Categories</option>
+        {% for c in categories %}
+          <option value="{{ c.id }}" {% if category_id == c.id %}selected{% endif %}>{{ c.name }} ({{ c.category_type[:3] }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="bi bi-funnel me-1"></i>Apply</button>
+      <a href="{{ url_for('reports.print_report', period=period, month=month, year=year, day=day_str, start_date=start_date.isoformat(), end_date=end_date.isoformat(), category_id=category_id or '') }}" target="_blank" class="btn btn-outline-dark btn-sm" title="Print / Save PDF">
+        <i class="bi bi-printer"></i>
+      </a>
+    </div>
+  </form>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h2 class="h5 fw-bold mb-0">{{ report_title }}</h2>
+    <p class="small text-muted mb-0">Regular income/expenses are separated cleanly from financing flows (savings, chitties, loans).</p>
+  </div>
+  <div class="dropdown">
+    <button class="btn btn-success btn-sm dropdown-toggle" data-bs-toggle="dropdown">
+      <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      {% set exp_args = {'period': period, 'month': month, 'year': year, 'day': day_str, 'start_date': start_date.isoformat(), 'end_date': end_date.isoformat()} %}
+      <li><a class="dropdown-item" href="{{ url_for('reports.export_csv', export_type='summary', **exp_args) }}">Financial Summary</a></li>
+      <li><a class="dropdown-item" href="{{ url_for('reports.export_csv', export_type='income', **exp_args) }}">Income Records</a></li>
+      <li><a class="dropdown-item" href="{{ url_for('reports.export_csv', export_type='expenses', **exp_args) }}">Expense Records</a></li>
+      <li><a class="dropdown-item" href="{{ url_for('reports.export_csv', export_type='transactions', **exp_args) }}">Unified Transactions</a></li>
+      <li><a class="dropdown-item" href="{{ url_for('reports.export_csv', export_type='chitty', **exp_args) }}">Chitty Payment History</a></li>
+      <li><a class="dropdown-item" href="{{ url_for('reports.export_csv', export_type='loans', **exp_args) }}">Loan Payment History</a></li>
+    </ul>
+  </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-label">Regular Income</div><div class="stat-value text-success">{{ income_total|inr }}</div><div class="stat-sub">Includes interest received</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-label">Regular Expenses</div><div class="stat-value text-danger">{{ expense_total|inr }}</div><div class="stat-sub">Includes interest paid</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-label">Net Financing Flows</div><div class="stat-value {% if financing_net < 0 %}text-danger{% else %}text-primary{% endif %}">{{ financing_net|inr }}</div><div class="stat-sub">Chitty &amp; Loan principal</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-label">Net Cash Flow</div><div class="stat-value {% if net_cash_flow < 0 %}text-danger{% else %}text-success{% endif %}">{{ net_cash_flow|inr }}</div><div class="stat-sub">After savings ({{ savings_total|inr }})</div></div></div>
+</div>
+
+<!-- Charts Grid -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Income vs Expense Comparison</div>
+      <div class="card-body"><div class="chart-box"><canvas id="repIncExpBar"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Monthly Financial Trend (6 Months)</div>
+      <div class="card-body"><div class="chart-box"><canvas id="repTrendLine"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">Expense Category Distribution</div>
+      <div class="card-body">
+        {% if category_breakdown %}
+          <div class="chart-box"><canvas id="repExpenseDoughnut"></canvas></div>
+        {% else %}
+          <div class="empty-state"><i class="bi bi-pie-chart"></i><p class="small mb-0">No expenses in selected range.</p></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">Budget Utilization</div>
+      <div class="card-body">
+        {% if budget_chart.labels %}
+          <div class="chart-box"><canvas id="repBudgetBar"></canvas></div>
+        {% else %}
+          <div class="empty-state"><i class="bi bi-sliders"></i><p class="small mb-0">No budgets set for this month.</p></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">Savings Goal Progress</div>
+      <div class="card-body">
+        {% if savings_chart.labels %}
+          <div class="chart-box"><canvas id="repSavingsBar"></canvas></div>
+        {% else %}
+          <div class="empty-state"><i class="bi bi-piggy-bank"></i><p class="small mb-0">No savings goals yet.</p></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Detailed Report Tables -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Category-wise Expense Report</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead><tr><th>Category</th><th class="text-end">Amount</th><th class="text-end">Share</th></tr></thead>
+          <tbody>
+            {% for row in category_breakdown %}
+              <tr>
+                <td>{{ row.category }}</td>
+                <td class="text-end money">{{ row.amount_paise|inr }}</td>
+                <td class="text-end">{{ row.percent }}%</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="3" class="text-center py-3 text-muted small">No expense data.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Cash Flow Breakdown</div>
+      <table class="table table-sm mb-0">
+        <tbody>
+          <tr><td>Regular Income (incl. interest received)</td><td class="text-end money text-success fw-semibold">+{{ income_total|inr }}</td></tr>
+          <tr><td>Regular Expenses (incl. interest paid)</td><td class="text-end money text-danger fw-semibold">-{{ expense_total|inr }}</td></tr>
+          <tr class="table-active"><td><strong>Operating Net</strong></td><td class="text-end money fw-bold">{{ regular_net|inr }}</td></tr>
+          <tr><td>Savings Goal Transfers</td><td class="text-end money text-info">-{{ savings_total|inr }}</td></tr>
+          <tr><td>Chitty Installments Paid</td><td class="text-end money text-danger">-{{ chitty_paid_total|inr }}</td></tr>
+          <tr><td>Chitty Prizes Received</td><td class="text-end money text-success">+{{ chitty_prize_total|inr }}</td></tr>
+          <tr><td>Borrowed Loans Received (Principal)</td><td class="text-end money text-success">+{{ borrowed_new|inr }}</td></tr>
+          <tr><td>Lent Loans Given (Principal)</td><td class="text-end money text-danger">-{{ lent_new|inr }}</td></tr>
+          <tr><td>Borrowed Loan Principal Repaid</td><td class="text-end money text-danger">-{{ borrowed_repaid|inr }}</td></tr>
+          <tr><td>Lent Loan Principal Received</td><td class="text-end money text-success">+{{ lent_received|inr }}</td></tr>
+          <tr class="table-active"><td><strong>Net Cash Flow</strong></td><td class="text-end money fw-bold">{{ net_cash_flow|inr }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Chitty Payment Report ({{ chitty_payments|length }})</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead><tr><th>Date</th><th>Chitty</th><th>#</th><th class="text-end">Paid</th></tr></thead>
+          <tbody>
+            {% for cp in chitty_payments %}
+              <tr>
+                <td class="small">{{ cp.payment_date.strftime('%d %b %Y') }}</td>
+                <td class="small">{{ cp.chitty.name }}</td>
+                <td class="small">#{{ cp.installment_number }}</td>
+                <td class="text-end money small fw-semibold">{{ cp.paid_amount_paise|inr }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="text-center py-3 text-muted small">No chitty payments in range.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Loan Repayment Report ({{ loan_payments|length }})</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead><tr><th>Date</th><th>Loan</th><th class="text-end">Principal</th><th class="text-end">Interest</th></tr></thead>
+          <tbody>
+            {% for lp in loan_payments %}
+              <tr>
+                <td class="small">{{ lp.payment_date.strftime('%d %b %Y') }}</td>
+                <td class="small">{{ lp.loan.name }} ({{ lp.loan.loan_type[:3]|title }})</td>
+                <td class="text-end money small">{{ lp.principal_paise|inr }}</td>
+                <td class="text-end money small text-warning">{{ lp.interest_paise|inr }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="text-center py-3 text-muted small">No loan repayments in range.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const ms = {{ monthly_series|tojson }};
+  const cats = {{ category_breakdown|tojson }};
+  const bChart = {{ budget_chart|tojson }};
+  const sChart = {{ savings_chart|tojson }};
+  const sym = {{ currency_symbol|tojson }};
+
+  SPEMCharts.incomeVsExpenseBar("repIncExpBar", ms.labels, ms.income, ms.expenses, sym);
+  SPEMCharts.monthlyTrendLine("repTrendLine", ms.labels, ms.income, ms.expenses, ms.savings, sym);
+  if (cats.length > 0) {
+    SPEMCharts.expenseDoughnut("repExpenseDoughnut", cats.map(x => x.category), cats.map(x => x.amount_rupees), sym);
+  }
+  if (bChart.labels.length > 0) {
+    SPEMCharts.budgetComparisonBar("repBudgetBar", bChart.labels, bChart.limits, bChart.spent, sym);
+  }
+  if (sChart.labels.length > 0) {
+    SPEMCharts.savingsProgressBar("repSavingsBar", sChart.labels, sChart.saved, sChart.remaining, sym);
+  }
+</script>
+{% endblock %}

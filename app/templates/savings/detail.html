@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{{ goal.name }}{% endblock %}
+{% block page_title %}{{ goal.name }}{% endblock %}
+{% block breadcrumb %}
+  <li class="breadcrumb-item"><a href="{{ url_for('savings.index') }}">Savings</a></li>
+  <li class="breadcrumb-item active">{{ goal.name }}</li>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="card stat-card"><div class="stat-label">Target Amount</div><div class="stat-value">{{ goal.target_amount_paise|inr }}</div></div></div>
+  <div class="col-md-3"><div class="card stat-card"><div class="stat-label">Saved So Far</div><div class="stat-value text-info">{{ goal.saved_amount_paise|inr }}</div></div></div>
+  <div class="col-md-3"><div class="card stat-card"><div class="stat-label">Remaining</div><div class="stat-value text-warning">{{ goal.remaining_amount_paise|inr }}</div></div></div>
+  <div class="col-md-3">
+    <div class="card stat-card">
+      <div class="stat-label">Completion</div>
+      <div class="stat-value text-success">{{ goal.completion_percent }}%</div>
+      <div class="progress mt-2" style="height:6px;"><div class="progress-bar bg-success" style="width:{{ goal.completion_percent }}%;"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <a href="{{ url_for('savings.edit', goal_id=goal.id) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit Goal</a>
+  <form action="{{ url_for('savings.toggle_complete', goal_id=goal.id) }}" method="POST" class="d-inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-sm btn-outline-success">
+      <i class="bi bi-check2-circle me-1"></i>{{ 'Reopen Goal' if goal.status == 'completed' else 'Mark Completed' }}
+    </button>
+  </form>
+  <button type="button" class="btn btn-sm btn-outline-danger ms-auto" data-confirm-delete data-action="{{ url_for('savings.delete', goal_id=goal.id) }}" data-message="Delete savings goal '{{ goal.name }}' and all its contributions?">
+    <i class="bi bi-trash me-1"></i>Delete Goal
+  </button>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card p-4">
+      <h2 class="h6 fw-bold mb-2"><i class="bi bi-plus-circle text-info me-2"></i>Add Contribution</h2>
+      <p class="small text-muted mb-3">Transfers from available balance into reserved savings (does not count as expense).</p>
+      <form method="POST" novalidate class="js-once">
+        {{ contrib_form.hidden_tag() }}
+        <div class="mb-3">
+          {{ contrib_form.amount.label(class="form-label") }}
+          {{ contrib_form.amount(class="form-control" + (" is-invalid" if contrib_form.amount.errors else ""), step="0.01", min="0.01") }}
+          {% for err in contrib_form.amount.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            {{ contrib_form.date.label(class="form-label") }}
+            {{ contrib_form.date(class="form-control") }}
+          </div>
+          <div class="col-6">
+            {{ contrib_form.payment_method.label(class="form-label") }}
+            {{ contrib_form.payment_method(class="form-select") }}
+          </div>
+        </div>
+        <div class="mb-3">
+          {{ contrib_form.note.label(class="form-label") }}
+          {{ contrib_form.note(class="form-control", rows="2", placeholder="Optional note") }}
+        </div>
+        <button type="submit" class="btn btn-info text-white w-100 fw-semibold">Save Contribution</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header">Contribution History</div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Method</th>
+              <th>Note</th>
+              <th class="text-end">Amount</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in contributions %}
+              <tr>
+                <td class="small text-nowrap">{{ c.date.strftime('%d %b %Y') }}</td>
+                <td class="small">{{ c.payment_method }}</td>
+                <td class="small text-muted">{{ c.note or '-' }}</td>
+                <td class="text-end fw-bold text-info money">{{ c.amount_paise|inr }}</td>
+                <td class="text-end">
+                  <button type="button" class="btn btn-sm btn-outline-danger" data-confirm-delete data-action="{{ url_for('savings.delete_contribution', contribution_id=c.id) }}" data-message="Remove this savings contribution of {{ c.amount_paise|inr }}?"><i class="bi bi-trash"></i></button>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5"><div class="empty-state"><i class="bi bi-coin"></i><p class="small mb-0">No contributions recorded yet.</p></div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

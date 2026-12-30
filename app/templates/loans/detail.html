@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}{{ loan.name }}{% endblock %}
+{% block page_title %}{{ loan.name }}{% endblock %}
+{% block breadcrumb %}
+  <li class="breadcrumb-item"><a href="{{ url_for('loans.index') }}">Loans</a></li>
+  <li class="breadcrumb-item active">{{ loan.name }}</li>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-2"><div class="card stat-card"><div class="stat-label">Principal</div><div class="stat-value fs-5">{{ loan.principal_paise|inr }}</div></div></div>
+  <div class="col-6 col-xl-2"><div class="card stat-card"><div class="stat-label">Total Repayment</div><div class="stat-value fs-5">{{ loan.total_repayment_paise|inr }}</div></div></div>
+  <div class="col-6 col-xl-2"><div class="card stat-card"><div class="stat-label">Total Repaid</div><div class="stat-value fs-5 text-success">{{ loan.total_repaid_paise|inr }}</div></div></div>
+  <div class="col-6 col-xl-2"><div class="card stat-card"><div class="stat-label">Outstanding</div><div class="stat-value fs-5 text-danger">{{ loan.outstanding_paise|inr }}</div></div></div>
+  <div class="col-6 col-xl-2"><div class="card stat-card"><div class="stat-label">Interest Paid/Recd</div><div class="stat-value fs-5 text-warning">{{ loan.interest_paid_paise|inr }}</div></div></div>
+  <div class="col-6 col-xl-2"><div class="card stat-card"><div class="stat-label">Progress</div><div class="stat-value fs-5">{{ loan.completion_percent }}%</div><div class="progress mt-1" style="height:5px;"><div class="progress-bar bg-success" style="width:{{ loan.completion_percent }}%;"></div></div></div></div>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div class="small text-muted">
+    <span class="badge bg-{{ 'danger' if loan.loan_type == 'borrowed' else 'success' }} me-1">{{ loan.loan_type|title }}</span>
+    <strong>{{ loan.counterparty_name }}</strong> &middot;
+    {% if loan.monthly_emi_paise %}EMI: {{ loan.monthly_emi_paise|inr }} &middot;{% else %}Flexible schedule &middot;{% endif %}
+    {% if loan.interest_rate %}{{ loan.interest_rate }}% {{ loan.interest_type }} &middot;{% endif %}
+    Started {{ loan.start_date.strftime('%d %b %Y') }}
+    <span class="badge bg-{{ 'secondary' if loan.status == 'completed' else 'primary' }} ms-1">{{ loan.status|title }}</span>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('loans.edit', loan_id=loan.id) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+    <form action="{{ url_for('loans.toggle_complete', loan_id=loan.id) }}" method="POST" class="d-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-sm btn-outline-success">{{ 'Reopen Loan' if loan.status == 'completed' else 'Mark Fully Paid' }}</button>
+    </form>
+    <button type="button" class="btn btn-sm btn-outline-danger" data-confirm-delete data-action="{{ url_for('loans.delete', loan_id=loan.id) }}" data-message="Delete loan '{{ loan.name }}' and all linked repayments?"><i class="bi bi-trash"></i></button>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card p-4">
+      <h2 class="h6 fw-bold mb-1">
+        <i class="bi bi-plus-circle text-primary me-2"></i>
+        {{ 'Record Repayment Paid' if loan.loan_type == 'borrowed' else 'Record Repayment Received' }}
+      </h2>
+      <p class="small text-muted mb-3">
+        Principal updates the loan balance directly. Interest is automatically recorded once as an
+        <strong>{{ 'Expense' if loan.loan_type == 'borrowed' else 'Income' }}</strong>.
+      </p>
+      <form method="POST" novalidate class="js-once">
+        {{ pay_form.hidden_tag() }}
+        <div class="mb-2">
+          {{ pay_form.payment_date.label(class="form-label") }}
+          {{ pay_form.payment_date(class="form-control") }}
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            {{ pay_form.principal_amount.label(class="form-label") }}
+            {{ pay_form.principal_amount(class="form-control" + (" is-invalid" if pay_form.principal_amount.errors else ""), step="0.01", min="0") }}
+            {% for err in pay_form.principal_amount.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="col-6">
+            {{ pay_form.interest_amount.label(class="form-label") }}
+            {{ pay_form.interest_amount(class="form-control", step="0.01", min="0") }}
+          </div>
+        </div>
+        <div class="mb-2">
+          {{ pay_form.payment_method.label(class="form-label") }}
+          {{ pay_form.payment_method(class="form-select") }}
+        </div>
+        <div class="mb-3">
+          {{ pay_form.note.label(class="form-label") }}
+          {{ pay_form.note(class="form-control", rows="2", placeholder="Optional note") }}
+        </div>
+        <button type="submit" class="btn btn-primary w-100 fw-semibold">Record Payment</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header">Repayment History ({{ payments|length }})</div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Method</th>
+              <th class="text-end">Principal</th>
+              <th class="text-end">Interest</th>
+              <th class="text-end">Total</th>
+              <th>Note</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in payments %}
+              <tr>
+                <td class="small text-nowrap">{{ p.payment_date.strftime('%d %b %Y') }}</td>
+                <td class="small">{{ p.payment_method }}</td>
+                <td class="text-end money small">{{ p.principal_paise|inr }}</td>
+                <td class="text-end money small text-warning">{{ p.interest_paise|inr }}</td>
+                <td class="text-end money fw-bold {% if loan.loan_type == 'lent' %}text-success{% else %}text-danger{% endif %}">{{ p.total_paise|inr }}</td>
+                <td class="small text-muted">{{ p.note or '-' }}</td>
+                <td class="text-end">
+                  <button type="button" class="btn btn-sm btn-outline-danger" data-confirm-delete data-action="{{ url_for('loans.delete_payment', payment_id=p.id) }}" data-message="Delete this repayment of {{ p.total_paise|inr }}? Its linked interest entry will also be removed."><i class="bi bi-trash"></i></button>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="7"><div class="empty-state"><i class="bi bi-receipt"></i><p class="small mb-0">No repayments recorded yet.</p></div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

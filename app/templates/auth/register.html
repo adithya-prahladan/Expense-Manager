@@ -1,0 +1,39 @@
+{% extends "base_auth.html" %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<div class="mb-4">
+  <h1 class="h3 fw-bold mb-1">Create your account</h1>
+  <p class="text-muted small mb-0">Start tracking income, expenses, budgets, chitties, and loans privately.</p>
+</div>
+
+<form method="POST" novalidate class="js-once">
+  {{ form.hidden_tag() }}
+  <div class="mb-3">
+    {{ form.username.label(class="form-label") }}
+    {{ form.username(class="form-control" + (" is-invalid" if form.username.errors else ""), placeholder="e.g. rahul_k") }}
+    {% for err in form.username.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+  </div>
+  <div class="mb-3">
+    {{ form.email.label(class="form-label") }}
+    {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else ""), placeholder="you@example.com") }}
+    {% for err in form.email.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+  </div>
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6">
+      {{ form.password.label(class="form-label") }}
+      {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else ""), placeholder="Min. 6 characters") }}
+      {% for err in form.password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+    </div>
+    <div class="col-sm-6">
+      {{ form.confirm_password.label(class="form-label") }}
+      {{ form.confirm_password(class="form-control" + (" is-invalid" if form.confirm_password.errors else ""), placeholder="Repeat password") }}
+      {% for err in form.confirm_password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+    </div>
+  </div>
+  {{ form.submit(class="btn btn-primary btn-lg w-100 fw-semibold") }}
+</form>
+
+<p class="text-center text-muted small mt-4 mb-0">
+  Already registered? <a href="{{ url_for('auth.login') }}" class="fw-semibold text-decoration-none">Sign in</a>
+</p>
+{% endblock %}

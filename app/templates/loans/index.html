@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Loan Management{% endblock %}
+{% block page_title %}Loan Management (Borrowed &amp; Lent){% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Loan Management</li>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="card stat-card"><div class="stat-label">Total Borrowed</div><div class="stat-value text-danger">{{ stats.total_borrowed|inr }}</div><div class="stat-sub">Repaid: {{ stats.total_repaid|inr }}</div></div></div>
+  <div class="col-6 col-xl-3"><div class="card stat-card"><div class="stat-label">Pending Borrowed</div><div class="stat-value text-warning">{{ stats.pending_borrowed|inr }}</div><div class="stat-sub">Active balance owed</div></div></div>
+  <div class="col-6 col-xl-3"><div class="card stat-card"><div class="stat-label">Total Lent</div><div class="stat-value text-success">{{ stats.total_lent|inr }}</div><div class="stat-sub">Received: {{ stats.total_received|inr }}</div></div></div>
+  <div class="col-6 col-xl-3"><div class="card stat-card"><div class="stat-label">Pending Lent</div><div class="stat-value text-info">{{ stats.pending_lent|inr }}</div><div class="stat-sub">Active receivable</div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-cash-stack text-warning me-2"></i>{{ 'Edit Loan' if edit_loan else 'Add New Loan' }}</h2>
+        {% if edit_loan %}<a href="{{ url_for('loans.index') }}" class="btn btn-sm btn-outline-secondary">Cancel</a>{% endif %}
+      </div>
+      <form method="POST" novalidate class="js-once">
+        {{ form.hidden_tag() }}
+        <div class="mb-2">
+          {{ form.name.label(class="form-label") }}
+          {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), placeholder="e.g. Bike Loan / Friend Loan") }}
+          {% for err in form.name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            {{ form.loan_type.label(class="form-label") }}
+            {{ form.loan_type(class="form-select") }}
+          </div>
+          <div class="col-6">
+            {{ form.status.label(class="form-label") }}
+            {{ form.status(class="form-select") }}
+          </div>
+        </div>
+        <div class="mb-2">
+          {{ form.counterparty_name.label(class="form-label") }}
+          {{ form.counterparty_name(class="form-control", placeholder="Bank or Person name") }}
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            {{ form.principal.label(class="form-label") }}
+            {{ form.principal(class="form-control", step="0.01", min="0.01", placeholder="50000") }}
+          </div>
+          <div class="col-6">
+            {{ form.total_repayment.label(class="form-label") }}
+            {{ form.total_repayment(class="form-control", step="0.01", min="0.01", placeholder="55000") }}
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-4">
+            {{ form.interest_rate.label(class="form-label") }}
+            {{ form.interest_rate(class="form-control", step="0.01", placeholder="10") }}
+          </div>
+          <div class="col-4">
+            {{ form.interest_type.label(class="form-label") }}
+            {{ form.interest_type(class="form-select") }}
+          </div>
+          <div class="col-4">
+            {{ form.monthly_emi.label(class="form-label") }}
+            {{ form.monthly_emi(class="form-control", step="0.01", placeholder="5000") }}
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-5">
+            {{ form.start_date.label(class="form-label") }}
+            {{ form.start_date(class="form-control") }}
+          </div>
+          <div class="col-4">
+            {{ form.due_date.label(class="form-label") }}
+            {{ form.due_date(class="form-control") }}
+          </div>
+          <div class="col-3">
+            {{ form.payment_due_day.label(class="form-label") }}
+            {{ form.payment_due_day(class="form-control", min="1", max="31", placeholder="5") }}
+          </div>
+        </div>
+        <div class="mb-3">
+          {{ form.description.label(class="form-label") }}
+          {{ form.description(class="form-control", rows="2", placeholder="Optional notes") }}
+        </div>
+        <button type="submit" class="btn btn-warning w-100 fw-semibold">
+          <i class="bi bi-check2-circle me-1"></i>{{ 'Update Loan' if edit_loan else 'Save Loan' }}
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div class="btn-group btn-group-sm">
+        <a href="{{ url_for('loans.index', type='all', status=status_filter) }}" class="btn btn-{{ 'dark' if type_filter == 'all' else 'outline-secondary' }}">All Types</a>
+        <a href="{{ url_for('loans.index', type='borrowed', status=status_filter) }}" class="btn btn-{{ 'danger' if type_filter == 'borrowed' else 'outline-danger' }}">Borrowed</a>
+        <a href="{{ url_for('loans.index', type='lent', status=status_filter) }}" class="btn btn-{{ 'success' if type_filter == 'lent' else 'outline-success' }}">Lent</a>
+      </div>
+      <div class="btn-group btn-group-sm">
+        <a href="{{ url_for('loans.index', type=type_filter, status='all') }}" class="btn btn-{{ 'primary' if status_filter == 'all' else 'outline-primary' }}">All</a>
+        <a href="{{ url_for('loans.index', type=type_filter, status='active') }}" class="btn btn-{{ 'primary' if status_filter == 'active' else 'outline-primary' }}">Active</a>
+        <a href="{{ url_for('loans.index', type=type_filter, status='completed') }}" class="btn btn-{{ 'primary' if status_filter == 'completed' else 'outline-primary' }}">Completed</a>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      {% for l in loans %}
+        <div class="col-md-6">
+          <div class="card card-hover p-3 h-100">
+            <div class="d-flex justify-content-between align-items-start mb-1">
+              <div>
+                <a href="{{ url_for('loans.detail', loan_id=l.id) }}" class="fw-bold text-decoration-none" style="color:inherit;">{{ l.name }}</a>
+                <div class="small text-muted">{{ l.counterparty_name }}</div>
+              </div>
+              <div class="text-end">
+                <span class="badge bg-{{ 'danger' if l.loan_type == 'borrowed' else 'success' }}">{{ l.loan_type|title }}</span>
+                <span class="badge bg-{{ 'secondary' if l.status == 'completed' else 'primary' }}">{{ l.status|title }}</span>
+              </div>
+            </div>
+            <div class="progress my-2" style="height:8px;">
+              <div class="progress-bar bg-{{ 'success' if l.status == 'completed' else ('warning' if l.loan_type == 'borrowed' else 'info') }}" style="width:{{ l.completion_percent }}%;"></div>
+            </div>
+            <div class="d-flex justify-content-between small money mb-2">
+              <span>Repaid: <strong>{{ l.total_repaid_paise|inr }}</strong></span>
+              <span>Outstanding: <strong class="text-danger">{{ l.outstanding_paise|inr }}</strong></span>
+            </div>
+            {% if l.is_overdue %}
+              <div class="small text-danger mb-2"><i class="bi bi-exclamation-circle-fill me-1"></i>Payment overdue!</div>
+            {% elif l.next_emi_date %}
+              <div class="small text-muted mb-2"><i class="bi bi-calendar-event me-1"></i>Next due: {{ l.next_emi_date.strftime('%d %b %Y') }}</div>
+            {% endif %}
+            <div class="d-flex justify-content-between align-items-center mt-auto pt-2 border-top">
+              <span class="small text-muted">Principal: {{ l.principal_paise|inr }}</span>
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('loans.detail', loan_id=l.id) }}" class="btn btn-sm btn-soft-primary">Manage</a>
+                <a href="{{ url_for('loans.edit', loan_id=l.id) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% else %}
+        <div class="col-12"><div class="card"><div class="empty-state"><i class="bi bi-cash-stack"></i><p class="small mb-0">No loans match the current filters.</p></div></div></div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

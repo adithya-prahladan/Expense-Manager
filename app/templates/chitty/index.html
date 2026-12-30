@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Chitty Management{% endblock %}
+{% block page_title %}Kerala Chitty Management{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Chitty Management</li>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-label">Active / Completed</div><div class="stat-value">{{ active_count }} <span class="fs-6 text-muted fw-normal">/ {{ completed_count }}</span></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-label">Total Paid</div><div class="stat-value text-primary">{{ total_paid|inr }}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-label">Total Dividend Earned</div><div class="stat-value text-success">{{ total_dividend|inr }}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-label">Total Prizes Received</div><div class="stat-value text-info">{{ total_prize|inr }}</div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-collection text-primary me-2"></i>{{ 'Edit Chitty' if edit_chitty else 'Add New Chitty' }}</h2>
+        {% if edit_chitty %}<a href="{{ url_for('chitty.index') }}" class="btn btn-sm btn-outline-secondary">Cancel</a>{% endif %}
+      </div>
+      <form method="POST" novalidate class="js-once">
+        {{ form.hidden_tag() }}
+        <div class="mb-2">
+          {{ form.name.label(class="form-label") }}
+          {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), placeholder="e.g. KSFE Gold Chitty") }}
+          {% for err in form.name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-7">
+            {{ form.company.label(class="form-label") }}
+            {{ form.company(class="form-control", placeholder="e.g. KSFE Kochi") }}
+          </div>
+          <div class="col-5">
+            {{ form.chitty_number.label(class="form-label") }}
+            {{ form.chitty_number(class="form-control", placeholder="CH-101") }}
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            {{ form.total_amount.label(class="form-label") }}
+            {{ form.total_amount(class="form-control", step="0.01", min="1", placeholder="100000") }}
+          </div>
+          <div class="col-6">
+            {{ form.monthly_installment.label(class="form-label") }}
+            {{ form.monthly_installment(class="form-control", step="0.01", min="1", placeholder="2500") }}
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-4">
+            {{ form.total_installments.label(class="form-label") }}
+            {{ form.total_installments(class="form-control", min="1", placeholder="40") }}
+          </div>
+          <div class="col-4">
+            {{ form.due_day.label(class="form-label") }}
+            {{ form.due_day(class="form-control", min="1", max="31") }}
+          </div>
+          <div class="col-4">
+            {{ form.status.label(class="form-label") }}
+            {{ form.status(class="form-select") }}
+          </div>
+        </div>
+        <div class="mb-2">
+          {{ form.start_date.label(class="form-label") }}
+          {{ form.start_date(class="form-control") }}
+        </div>
+        <div class="mb-3">
+          {{ form.description.label(class="form-label") }}
+          {{ form.description(class="form-control", rows="2", placeholder="Optional notes") }}
+        </div>
+        <button type="submit" class="btn btn-primary w-100 fw-semibold">
+          <i class="bi bi-check2-circle me-1"></i>{{ 'Update Chitty' if edit_chitty else 'Save Chitty' }}
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="h6 fw-bold mb-0">Your Chitties</h2>
+      <div class="btn-group btn-group-sm">
+        <a href="{{ url_for('chitty.index', status='all') }}" class="btn btn-{{ 'primary' if status_filter == 'all' else 'outline-primary' }}">All</a>
+        <a href="{{ url_for('chitty.index', status='active') }}" class="btn btn-{{ 'primary' if status_filter == 'active' else 'outline-primary' }}">Active</a>
+        <a href="{{ url_for('chitty.index', status='completed') }}" class="btn btn-{{ 'primary' if status_filter == 'completed' else 'outline-primary' }}">Completed</a>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      {% for c in chitties %}
+        <div class="col-md-6">
+          <div class="card card-hover p-3 h-100">
+            <div class="d-flex justify-content-between align-items-start mb-1">
+              <div>
+                <a href="{{ url_for('chitty.detail', chitty_id=c.id) }}" class="fw-bold text-decoration-none" style="color:inherit;">{{ c.name }}</a>
+                <div class="small text-muted">{{ c.company }}{% if c.chitty_number %} &middot; #{{ c.chitty_number }}{% endif %}</div>
+              </div>
+              <span class="badge bg-{{ 'success' if c.status == 'completed' else 'primary' }}">{{ c.status|title }}</span>
+            </div>
+            <div class="small text-muted mb-2">Total Sala: <strong style="color:var(--text-main);" class="money">{{ c.total_amount_paise|inr }}</strong> &middot; Std: <span class="money">{{ c.monthly_installment_paise|inr }}</span></div>
+            <div class="progress mb-2" style="height:8px;">
+              <div class="progress-bar bg-{{ 'success' if c.status == 'completed' else 'primary' }}" style="width:{{ c.completion_percent }}%;"></div>
+            </div>
+            <div class="d-flex justify-content-between small mb-2">
+              <span>Paid: <strong>{{ c.paid_installments_count }}/{{ c.total_installments }}</strong> ({{ c.completion_percent }}%)</span>
+              <span class="money"><strong>{{ c.total_paid_paise|inr }}</strong></span>
+            </div>
+            {% if c.overdue_installments %}
+              <div class="small text-danger mb-2"><i class="bi bi-exclamation-circle-fill me-1"></i>{{ c.overdue_installments|length }} overdue installment(s)</div>
+            {% elif c.next_due_date %}
+              <div class="small text-muted mb-2"><i class="bi bi-calendar-event me-1"></i>Next due: {{ c.next_due_date.strftime('%d %b %Y') }}</div>
+            {% endif %}
+            <div class="d-flex justify-content-between align-items-center mt-auto pt-2 border-top">
+              <span class="small text-success money">Div: {{ c.total_dividend_paise|inr }}</span>
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('chitty.detail', chitty_id=c.id) }}" class="btn btn-sm btn-soft-primary">Open Details</a>
+                <a href="{{ url_for('chitty.edit', chitty_id=c.id) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% else %}
+        <div class="col-12"><div class="card"><div class="empty-state"><i class="bi bi-collection"></i><p class="small mb-0">No chitties added yet. Create your first chitty to track installments and dividends!</p></div></div></div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

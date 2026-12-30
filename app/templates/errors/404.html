@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Page Not Found{% endblock %}
+{% block page_title %}404 Not Found{% endblock %}
+{% block content %}
+<div class="card p-5 text-center mx-auto" style="max-width:520px;">
+  <div class="display-3 fw-bold text-primary mb-2">404</div>
+  <h2 class="h5 fw-bold mb-2">We couldn't find that page</h2>
+  <p class="text-muted mb-4">The link may be broken or the record may belong to another account.</p>
+  <a href="{{ url_for('main.dashboard') }}" class="btn btn-primary px-4"><i class="bi bi-house-door me-1"></i>Back to Dashboard</a>
+</div>
+{% endblock %}

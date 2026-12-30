@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Transactions{% endblock %}
+{% block page_title %}Unified Transaction History{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Transactions</li>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-md-4">
+    <div class="card stat-card">
+      <div class="stat-label">Matching Records</div>
+      <div class="stat-value">{{ total_count }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card stat-card">
+      <div class="stat-label">Total Inflows (Filtered)</div>
+      <div class="stat-value text-success">{{ total_in|inr }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card stat-card">
+      <div class="stat-label">Total Outflows (Filtered)</div>
+      <div class="stat-value text-danger">{{ total_out|inr }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="card p-3 mb-3">
+  <form method="GET" action="{{ url_for('transactions.index') }}" class="row g-2 align-items-end">
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Search</label>
+      <input type="text" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Keyword...">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Type</label>
+      <select name="type" class="form-select form-select-sm">
+        <option value="all" {% if filters.type == 'all' %}selected{% endif %}>All Types</option>
+        <option value="income" {% if filters.type == 'income' %}selected{% endif %}>Income &amp; Interest</option>
+        <option value="expense" {% if filters.type == 'expense' %}selected{% endif %}>Expenses &amp; Interest</option>
+        <option value="savings" {% if filters.type == 'savings' %}selected{% endif %}>Savings Transfers</option>
+        <option value="chitty" {% if filters.type == 'chitty' %}selected{% endif %}>Chitty Flows</option>
+        <option value="loan" {% if filters.type == 'loan' %}selected{% endif %}>Loan Flows</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Category</label>
+      <select name="category" class="form-select form-select-sm">
+        <option value="all">All Categories</option>
+        {% for c in categories %}
+          <option value="{{ c }}" {% if filters.category == c %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Method</label>
+      <select name="payment_method" class="form-select form-select-sm">
+        <option value="all">All Methods</option>
+        {% for val, label in payment_methods %}
+          <option value="{{ val }}" {% if filters.payment_method == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-1">
+      <label class="form-label small mb-1">From</label>
+      <input type="date" name="start_date" value="{{ filters.start_date }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-6 col-md-1">
+      <label class="form-label small mb-1">To</label>
+      <input type="date" name="end_date" value="{{ filters.end_date }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <select name="sort" class="form-select form-select-sm">
+        <option value="date_desc" {% if filters.sort == 'date_desc' %}selected{% endif %}>Newest</option>
+        <option value="date_asc" {% if filters.sort == 'date_asc' %}selected{% endif %}>Oldest</option>
+        <option value="amount_desc" {% if filters.sort == 'amount_desc' %}selected{% endif %}>Highest</option>
+        <option value="amount_asc" {% if filters.sort == 'amount_asc' %}selected{% endif %}>Lowest</option>
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-funnel"></i></button>
+      <a href="{{ url_for('transactions.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x-lg"></i></a>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>All Financial Transactions</span>
+    <a href="{{ url_for('reports.export_csv', export_type='transactions', period='custom', start_date=filters.start_date, end_date=filters.end_date) }}" class="btn btn-sm btn-outline-success">
+      <i class="bi bi-download me-1"></i>Export CSV
+    </a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Type</th>
+          <th>Title &amp; Details</th>
+          <th>Category</th>
+          <th>Method</th>
+          <th class="text-end">Amount</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tx in items %}
+          <tr>
+            <td class="text-nowrap small">{{ tx.date.strftime('%d %b %Y') }}</td>
+            <td><span class="badge bg-{{ tx.badge_class }}">{{ tx.type_label }}</span></td>
+            <td>
+              <div class="fw-semibold">{{ tx.title }}</div>
+              {% if tx.description %}<div class="small text-muted text-truncate" style="max-width:240px;">{{ tx.description }}</div>{% endif %}
+            </td>
+            <td class="small">{{ tx.category }}</td>
+            <td class="small text-muted">{{ tx.payment_method }}</td>
+            <td class="text-end fw-bold money {% if tx.direction == 'in' %}text-success{% else %}text-danger{% endif %}">
+              {% if tx.direction == 'in' %}<i class="bi bi-arrow-down-left me-1"></i>+{% else %}<i class="bi bi-arrow-up-right me-1"></i>-{% endif %}{{ tx.amount_paise|inr }}
+            </td>
+            <td class="text-end text-nowrap">
+              <a href="{{ tx.detail_url }}" class="btn btn-sm btn-outline-secondary" title="Open module"><i class="bi bi-eye"></i></a>
+              {% if tx.edit_url %}
+                <a href="{{ tx.edit_url }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
+              {% endif %}
+              {% if tx.delete_url %}
+                <button type="button" class="btn btn-sm btn-outline-danger" data-confirm-delete data-action="{{ tx.delete_url }}" data-message="Delete '{{ tx.title }}'?" title="Delete"><i class="bi bi-trash"></i></button>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7"><div class="empty-state"><i class="bi bi-arrow-left-right"></i><p class="small mb-0">No matching transactions found.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if total_pages > 1 %}
+    <div class="card-footer bg-transparent d-flex justify-content-between align-items-center">
+      <span class="small text-muted">Page {{ page }} of {{ total_pages }}</span>
+      <ul class="pagination pagination-sm mb-0">
+        {% if page > 1 %}
+          <li class="page-item"><a class="page-link" href="{{ url_for('transactions.index', page=page-1, **filters) }}">Prev</a></li>
+        {% endif %}
+        {% if page < total_pages %}
+          <li class="page-item"><a class="page-link" href="{{ url_for('transactions.index', page=page+1, **filters) }}">Next</a></li>
+        {% endif %}
+      </ul>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

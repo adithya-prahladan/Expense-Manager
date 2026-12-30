@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block title %}{{ chitty.name }}{% endblock %}
+{% block page_title %}{{ chitty.name }}{% endblock %}
+{% block breadcrumb %}
+  <li class="breadcrumb-item"><a href="{{ url_for('chitty.index') }}">Chitty</a></li>
+  <li class="breadcrumb-item active">{{ chitty.name }}</li>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-2"><div class="card stat-card"><div class="stat-label">Chitty Value</div><div class="stat-value fs-5">{{ chitty.total_amount_paise|inr }}</div></div></div>
+  <div class="col-6 col-xl-2"><div class="card stat-card"><div class="stat-label">Total Paid</div><div class="stat-value fs-5 text-primary">{{ chitty.total_paid_paise|inr }}</div></div></div>
+  <div class="col-6 col-xl-2"><div class="card stat-card"><div class="stat-label">Dividends</div><div class="stat-value fs-5 text-success">{{ chitty.total_dividend_paise|inr }}</div></div></div>
+  <div class="col-6 col-xl-2"><div class="card stat-card"><div class="stat-label">Prize Received</div><div class="stat-value fs-5 text-info">{{ chitty.total_prize_received_paise|inr }}</div></div></div>
+  <div class="col-6 col-xl-2"><div class="card stat-card"><div class="stat-label">Paid / Remaining</div><div class="stat-value fs-5">{{ chitty.paid_installments_count }} / {{ chitty.remaining_installments_count }}</div></div></div>
+  <div class="col-6 col-xl-2"><div class="card stat-card"><div class="stat-label">Completion</div><div class="stat-value fs-5 text-success">{{ chitty.completion_percent }}%</div><div class="progress mt-1" style="height:5px;"><div class="progress-bar bg-primary" style="width:{{ chitty.completion_percent }}%;"></div></div></div></div>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div class="small text-muted">
+    <strong>{{ chitty.company }}</strong>{% if chitty.chitty_number %} &middot; #{{ chitty.chitty_number }}{% endif %} &middot; Due day {{ chitty.due_day }} &middot; Started {{ chitty.start_date.strftime('%d %b %Y') }}
+    <span class="badge bg-{{ 'success' if chitty.status == 'completed' else 'primary' }} ms-1">{{ chitty.status|title }}</span>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('chitty.edit', chitty_id=chitty.id) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+    <form action="{{ url_for('chitty.toggle_complete', chitty_id=chitty.id) }}" method="POST" class="d-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-sm btn-outline-success">{{ 'Reopen Chitty' if chitty.status == 'completed' else 'Mark Completed' }}</button>
+    </form>
+    <button type="button" class="btn btn-sm btn-outline-danger" data-confirm-delete data-action="{{ url_for('chitty.delete', chitty_id=chitty.id) }}" data-message="Delete '{{ chitty.name }}' and all installments & auction records?"><i class="bi bi-trash"></i></button>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <!-- Record Installment Form -->
+  <div class="col-lg-6">
+    <div class="card p-4 h-100">
+      <h2 class="h6 fw-bold mb-1"><i class="bi bi-cash-coin text-primary me-2"></i>Record Monthly Installment</h2>
+      <p class="small text-muted mb-3">Actual paid amount auto-calculates from standard − dividend − discount, and remains fully editable.</p>
+      <form method="POST" action="{{ url_for('chitty.add_installment', chitty_id=chitty.id) }}" class="js-once">
+        {{ inst_form.hidden_tag() }}
+        <div class="row g-2 mb-2">
+          <div class="col-4">
+            {{ inst_form.installment_number.label(class="form-label") }}
+            {{ inst_form.installment_number(class="form-control", min="1", max=chitty.total_installments) }}
+          </div>
+          <div class="col-4">
+            {{ inst_form.payment_date.label(class="form-label") }}
+            {{ inst_form.payment_date(class="form-control") }}
+          </div>
+          <div class="col-4">
+            {{ inst_form.payment_method.label(class="form-label") }}
+            {{ inst_form.payment_method(class="form-select") }}
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            {{ inst_form.standard_amount.label(class="form-label") }}
+            {{ inst_form.standard_amount(class="form-control", id="chittyStdAmount", step="0.01") }}
+          </div>
+          <div class="col-6">
+            {{ inst_form.dividend.label(class="form-label") }}
+            {{ inst_form.dividend(class="form-control", id="chittyDividend", step="0.01") }}
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            {{ inst_form.auction_discount.label(class="form-label") }}
+            {{ inst_form.auction_discount(class="form-control", id="chittyDiscount", step="0.01") }}
+          </div>
+          <div class="col-6">
+            {{ inst_form.paid_amount.label(class="form-label") }}
+            {{ inst_form.paid_amount(class="form-control fw-bold", id="chittyPaidAmount", step="0.01") }}
+          </div>
+        </div>
+        <div class="mb-3">
+          {{ inst_form.note.label(class="form-label") }}
+          {{ inst_form.note(class="form-control", rows="1", placeholder="Optional receipt note") }}
+        </div>
+        <button type="submit" class="btn btn-primary w-100 fw-semibold">Record Installment Payment</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Record Auction / Prize Form -->
+  <div class="col-lg-6">
+    <div class="card p-4 h-100">
+      <h2 class="h6 fw-bold mb-1"><i class="bi bi-trophy text-info me-2"></i>Record Auction / Prize Receipt</h2>
+      <p class="small text-muted mb-3">Prize amounts increase available balance directly without being classified as regular income.</p>
+      <form method="POST" action="{{ url_for('chitty.add_auction', chitty_id=chitty.id) }}" class="js-once">
+        {{ auction_form.hidden_tag() }}
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            {{ auction_form.auction_date.label(class="form-label") }}
+            {{ auction_form.auction_date(class="form-control") }}
+          </div>
+          <div class="col-6">
+            {{ auction_form.installment_number.label(class="form-label") }}
+            {{ auction_form.installment_number(class="form-control", placeholder="e.g. 12") }}
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            {{ auction_form.auction_discount.label(class="form-label") }}
+            {{ auction_form.auction_discount(class="form-control", step="0.01") }}
+          </div>
+          <div class="col-6">
+            {{ auction_form.dividend.label(class="form-label") }}
+            {{ auction_form.dividend(class="form-control", step="0.01") }}
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            {{ auction_form.prize_amount.label(class="form-label") }}
+            {{ auction_form.prize_amount(class="form-control", step="0.01") }}
+          </div>
+          <div class="col-6">
+            {{ auction_form.prize_received_date.label(class="form-label") }}
+            {{ auction_form.prize_received_date(class="form-control") }}
+          </div>
+        </div>
+        <div class="mb-3">
+          {{ auction_form.note.label(class="form-label") }}
+          {{ auction_form.note(class="form-control", rows="1", placeholder="Optional note") }}
+        </div>
+        <button type="submit" class="btn btn-info text-white w-100 fw-semibold">Save Auction / Prize</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Installment History -->
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Paid Installment History ({{ paid_installments|length }})</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Inst #</th>
+          <th>Due Date</th>
+          <th>Paid Date</th>
+          <th class="text-end">Standard</th>
+          <th class="text-end">Dividend</th>
+          <th class="text-end">Discount</th>
+          <th class="text-end">Actual Paid</th>
+          <th>Method</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inst in paid_installments %}
+          <tr>
+            <td class="fw-bold">#{{ inst.installment_number }}</td>
+            <td class="small">{{ inst.due_date.strftime('%d %b %Y') }}</td>
+            <td class="small">{{ inst.payment_date.strftime('%d %b %Y') }}</td>
+            <td class="text-end money small">{{ inst.standard_amount_paise|inr }}</td>
+            <td class="text-end money small text-success">{{ inst.dividend_paise|inr }}</td>
+            <td class="text-end money small text-info">{{ inst.auction_discount_paise|inr }}</td>
+            <td class="text-end money fw-bold text-primary">{{ inst.paid_amount_paise|inr }}</td>
+            <td class="small text-muted">{{ inst.payment_method }}</td>
+            <td class="text-end">
+              <button type="button" class="btn btn-sm btn-outline-danger" data-confirm-delete data-action="{{ url_for('chitty.delete_installment', installment_id=inst.id) }}" data-message="Remove installment #{{ inst.installment_number }} payment?"><i class="bi bi-trash"></i></button>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="9" class="text-center py-4 text-muted small">No installments recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Unpaid / Overdue Schedule -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Unpaid &amp; Upcoming Installments ({{ unpaid_schedule|length }})</div>
+      <div class="table-responsive" style="max-height:300px; overflow-y:auto;">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr><th>#</th><th>Due Date</th><th>Status</th><th class="text-end">Standard Amt</th></tr>
+          </thead>
+          <tbody>
+            {% for u in unpaid_schedule %}
+              <tr>
+                <td class="fw-semibold">#{{ u.installment_number }}</td>
+                <td class="small">{{ u.due_date.strftime('%d %b %Y') }}</td>
+                <td>
+                  {% if u.is_overdue %}
+                    <span class="badge bg-danger">Overdue</span>
+                  {% else %}
+                    <span class="badge bg-secondary">Upcoming</span>
+                  {% endif %}
+                </td>
+                <td class="text-end money small">{{ u.standard_amount_paise|inr }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="text-center py-3 text-success small">All installments are paid!</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auctions / Prizes List -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Auction &amp; Prize History ({{ auctions|length }})</div>
+      <div class="table-responsive" style="max-height:300px; overflow-y:auto;">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr><th>Auction Date</th><th class="text-end">Discount</th><th class="text-end">Prize</th><th class="text-end">Action</th></tr>
+          </thead>
+          <tbody>
+            {% for a in auctions %}
+              <tr>
+                <td>
+                  <div class="small fw-semibold">{{ a.auction_date.strftime('%d %b %Y') }}</div>
+                  {% if a.prize_received_date and a.prize_amount_paise > 0 %}
+                    <div class="small text-muted">Received: {{ a.prize_received_date.strftime('%d %b %Y') }}</div>
+                  {% endif %}
+                </td>
+                <td class="text-end money small">{{ a.auction_discount_paise|inr }}</td>
+                <td class="text-end money small text-success fw-bold">{{ a.prize_amount_paise|inr }}</td>
+                <td class="text-end">
+                  <button type="button" class="btn btn-sm btn-outline-danger" data-confirm-delete data-action="{{ url_for('chitty.delete_auction', auction_id=a.id) }}" data-message="Delete this auction record?"><i class="bi bi-trash"></i></button>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="text-center py-3 text-muted small">No auction or prize records yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
