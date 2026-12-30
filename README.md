@@ -1,6 +1,6 @@
 # Smart Personal Expense Manager with Chitty and Loan Management
 
-A complete, modular, beginner-friendly **MCA college micro project** built with **Python Flask, SQLite, SQLAlchemy, Bootstrap 5, JavaScript, and Chart.js**.
+A complete, modular, beginner-friendly **Micro project** built with **Python Flask, SQLite, SQLAlchemy, Bootstrap 5, JavaScript, and Chart.js**.
 
 The application helps users track daily income, expenses, monthly budgets, savings goals, traditional **Kerala chitties/chit funds**, borrowed and lent loans, automatic payment reminders, and rich financial reports—all inside a secure multi-user dashboard with light and dark modes.
 
